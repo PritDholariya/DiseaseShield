@@ -70,8 +70,6 @@ def login_view(request):
 @api_view(['GET'])
 # @permission_classes([IsAuthenticated])
 def get_user_profile(request):
-    print(request.headers)
-    print(request.headers.get('Authorization'))
 
     user = request.user  # Assuming you're using Django's built-in User model
     
@@ -91,7 +89,6 @@ def get_user_profile(request):
 @permission_classes([IsAuthenticated])
 def get_user_info(request):
     user = request.user
-    print("hello")
     user_data = {
         'username': user.username,
         'profile_image_url': user.profile.image.url if user.profile.image else None,
@@ -112,8 +109,6 @@ def heart_attack(request):
         current = request.data.get("curruser")
         input_data = {key: float(value) for key, value in data.items()}
         prediction , probabilities = predict_heart_attack(input_data)
-        print("back")
-        print(prediction)
         # Create a new UserHistory object
         history_entry = UserHistory.objects.create(
             user=current.get("username"),
@@ -137,7 +132,6 @@ def predict_disease(request):
 
         # input_data = {key: (value) for key, value in data.items()}
         prediction = predict_from_symptoms(data)
-        print(prediction)
          # Convert list of symptoms to a comma-separated string
         symptoms_str = ', '.join(data)
         # prediction_str = ', '.join(prediction)
@@ -219,7 +213,6 @@ def diseasehistory(request):
                 'prediction_percentage': entry.prediction_percentage,
                 'timestamp': entry.timestamp
             })
-        print(type(history_data[0]))
         # Return a success response with the history data
         return Response({"status": "success", 'message': 'History data retrieved successfully', 'history_data': history_data}, status=status.HTTP_200_OK)
 

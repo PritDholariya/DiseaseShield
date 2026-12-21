@@ -23,13 +23,11 @@ def load_or_train_model_heart():
 
     # If model file exists, load and return the model
     if os.path.exists(model_file) and os.path.exists(scaler_file):
-        print("Loading pre-trained diabetes model and scaler...")
         model = joblib.load(model_file)
         scaler = joblib.load(scaler_file)
         return model, scaler
     
     # If model file doesn't exist, perform training and testing
-    print("Training the model...")
     # Load the CSV data into a Pandas DataFrame
     heart_data = pd.read_csv('C:/Users/pritd/OneDrive/Desktop/Machine_Learning/DiseaseShield/predict/ml_models/heart_disease_data.csv')
 
@@ -52,7 +50,6 @@ def load_or_train_model_heart():
     calibrated_classifier.fit(X, Y)
 
     # Save the model
-    print("Saving the trained model...")
     joblib.dump(calibrated_classifier, model_file)
     joblib.dump(scaler, scaler_file)
 
@@ -71,8 +68,6 @@ def predict_heart_attack(input_data):
     prediction = model.predict(std_data)
     probability = model.predict_proba(std_data)
 
-    print('\nPrediction:', prediction)
-    print(probability)
     if prediction[0] == 0:
         return 'The Person does not have a Heart Disease', probability[0][0]
     else:
@@ -86,13 +81,11 @@ def load_or_train_diabetes_model():
     
     # If model file exists, load and return the model
     if os.path.exists(model_file) and os.path.exists(scaler_file):
-        print("Loading pre-trained diabetes model and scaler...")
         model = joblib.load(model_file)
         scaler = joblib.load(scaler_file)
         return model, scaler
     
     # If model file doesn't exist, perform training and testing
-    print("Training the diabetes model...")
     # Load the diabetes dataset into a Pandas DataFrame
     diabetes_dataset = pd.read_csv('C:/Users/pritd/OneDrive/Desktop/Machine_Learning/DiseaseShield/predict/ml_models/diabetes.csv')
 
@@ -110,7 +103,6 @@ def load_or_train_diabetes_model():
     calibrated_classifier = CalibratedClassifierCV(classifier)
     calibrated_classifier.fit(X, Y)
     # Save the trained model and scaler
-    print("Saving the trained diabetes model and scaler...")
     joblib.dump(calibrated_classifier, model_file)
     joblib.dump(scaler, scaler_file)
     
@@ -131,8 +123,6 @@ def predict_diabetes(input_data):
     # Make predictions
     prediction = model.predict(std_data)
     probability = model.predict_proba(std_data)
-    print(probability)
-    print(prediction[0])
 
     if prediction[0] == 0:
         return 'The Person is not diabetic', probability[0][0]  # Probability of not being diabetic
@@ -145,13 +135,11 @@ def load_or_train_model_parkinson():
     
     # If both model and scaler files exist, load and return them
     if os.path.exists(model_file) and os.path.exists(scaler_file):
-        print("Loading pre-trained model and scaler for Parkinson's disease prediction...")
         model = joblib.load(model_file)
         scaler = joblib.load(scaler_file)
         return model, scaler
     
     # If either model or scaler file doesn't exist, perform training and save the model and scaler
-    print("Training the model for Parkinson's disease prediction...")
     
     # Load the data from CSV file into a Pandas DataFrame
     parkinsons_data = pd.read_csv('C:/Users/pritd/OneDrive/Desktop/Machine_Learning/DiseaseShield/predict/ml_models/parkinsons.csv')
@@ -172,7 +160,6 @@ def load_or_train_model_parkinson():
     # model.fit(X_scaled, Y)
 
     # Save the model and scaler
-    print("Saving the trained model and scaler for Parkinson's disease prediction...")
     joblib.dump(calibrated_classifier, model_file)
     joblib.dump(scaler, scaler_file)
     
@@ -189,7 +176,6 @@ def predict_parkinson(input_data):
     prediction = model.predict(input_data_scaled)
     probability = model.predict_proba(input_data_scaled)
 
-    print(prediction[0])
     if (prediction[0] == 0):
         return "The person does not have Parkinson's disease",probability[0][0]
     else:

@@ -58,21 +58,46 @@ def _web_settings(local):
     return mode, debug, hosts
 
 
+def _cors_origins(mode, local):
+    raw = os.environ.get("CORS_ALLOWED_ORIGINS", local.get("CORS_ALLOWED_ORIGINS", ""))
+    if not raw:
+        if mode == "development":
+            return ["http://localhost:3000", "http://localhost:5173"]
+        return []
+
+    origins = []
+    for item in raw.split(","):
+        origin = item.strip().lower()
+        match = re.fullmatch(r"(https?)://(\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::([0-9]{1,5}))?", origin)
+        if not match or not _valid_host(match[2]):
+            raise ImproperlyConfigured("CORS_ALLOWED_ORIGINS requires exact HTTP(S) origins without paths.")
+        if mode == "production" and match[1] != "https":
+            raise ImproperlyConfigured("CORS_ALLOWED_ORIGINS requires HTTPS in production.")
+        if match[3] and not 1 <= int(match[3]) <= 65535:
+            raise ImproperlyConfigured("Invalid port in CORS_ALLOWED_ORIGINS.")
+        origins.append(origin)
+    return origins
+
+
 _local = dotenv_values(BASE_DIR / ".env", interpolate=False)
 DJANGO_ENV, DEBUG, ALLOWED_HOSTS = _web_settings(_local)
 SECURE_SSL_REDIRECT = DJANGO_ENV == "production"
 SESSION_COOKIE_SECURE = DJANGO_ENV == "production"
 CSRF_COOKIE_SECURE = DJANGO_ENV == "production"
 
-CORS_ORIGIN_ALLOW_ALL = True
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",  # Your React development server
-    "http://localhost:5173",  # Another possible React development server
-]
+CORS_ALLOWED_ORIGINS = _cors_origins(DJANGO_ENV, _local)
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = False
+CORS_URLS_REGEX = r"^/api/"
 
-CORS_ALLOW_ALL_ORIGINS = True
-
-CORS_ALLOW_CREDENTIALS = True
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"api_console": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "predict.http": {"handlers": ["api_console"], "level": "INFO", "propagate": False},
+    },
+}
 
 
 # Application definition
@@ -99,7 +124,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'predict.middleware.LogHeadersMiddleware',
+    'predict.middleware.RequestSummaryMiddleware',
 
 ]
 

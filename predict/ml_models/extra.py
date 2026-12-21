@@ -55,7 +55,6 @@ def predict_diabetes(input_data):
     prediction = classifier.predict(std_data)
 
     # print(prediction)
-    print(prediction[0])
     if(prediction[0] == 0 ):
         return 'The Person is not diabetic'
     else:
@@ -93,7 +92,6 @@ def predict_diabetes(input_data):
     training_data_accuracy = accuracy_score(Y, train_predictions)
     # test_data_accuracy = accuracy_score(Y_test, test_predictions)
 
-    print('Accuracy score of training data:', training_data_accuracy)
     # print('Accuracy score of test data:', test_data_accuracy)
 
     # Standardize the input data
@@ -101,7 +99,6 @@ def predict_diabetes(input_data):
     
     # Make prediction on input data
     prediction = model.predict(input_data_scaled)
-    print(prediction[0])
     if prediction[0] == 0:
         return "The Person does not have Parkinson's Disease"
     else:

@@ -54,6 +54,28 @@ class SettingsTests(unittest.TestCase):
             with self.subTest(hosts=hosts), self.assertRaisesRegex(ImproperlyConfigured, "DJANGO_ALLOWED_HOSTS"):
                 self.web(DJANGO_ALLOWED_HOSTS=hosts)
 
+    def test_cors_defaults_and_overrides(self):
+        production = {"DJANGO_ALLOWED_HOSTS": "api.example.org"}
+        config = self.web(**production)
+        self.assertEqual(config["CORS_ALLOWED_ORIGINS"], [])
+        self.assertFalse(config["CORS_ALLOW_ALL_ORIGINS"])
+        self.assertFalse(config["CORS_ALLOW_CREDENTIALS"])
+        self.assertEqual(self.web(DJANGO_ENV="development")["CORS_ALLOWED_ORIGINS"],
+                         ["http://localhost:3000", "http://localhost:5173"])
+        self.env_file.write_text("CORS_ALLOWED_ORIGINS=https://app.example.org\n", encoding="utf-8")
+        self.assertEqual(self.web(**production)["CORS_ALLOWED_ORIGINS"], ["https://app.example.org"])
+        self.assertEqual(self.web(**production, CORS_ALLOWED_ORIGINS="")["CORS_ALLOWED_ORIGINS"], [])
+        origins = "https://one.example.org, https://two.example.org:8443"
+        self.assertEqual(self.web(**production, CORS_ALLOWED_ORIGINS=origins)["CORS_ALLOWED_ORIGINS"],
+                         origins.split(", "))
+
+    def test_invalid_cors_configuration(self):
+        for origin in ("*", "null", "http://localhost:5173", "https://*.example.org",
+                       "https://example.org/", "https://example.org:65536", "https://example.org:0",
+                       "https://user@example.org", "https://example.org?x", "https://example.org,"):
+            with self.subTest(origin=origin), self.assertRaisesRegex(ImproperlyConfigured, "CORS_ALLOWED_ORIGINS"):
+                self.web(DJANGO_ALLOWED_HOSTS="api.example.org", CORS_ALLOWED_ORIGINS=origin)
+
     def test_mode_and_debug_validation(self):
         for mode in ("", "developmnt", "staging"):
             with self.assertRaisesRegex(ImproperlyConfigured, "DJANGO_ENV"):
