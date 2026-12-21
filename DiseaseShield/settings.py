@@ -10,23 +10,59 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.1/ref/settings/
 """
 
-from pathlib import Path
+import os
+import re
 from datetime import timedelta
+from ipaddress import IPv6Address
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import dotenv_values
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/4.1/howto/deployment/checklist/
+def _valid_host(host):
+    if host.startswith("[") and host.endswith("]") and "%" not in host:
+        try:
+            IPv6Address(host[1:-1])
+            return True
+        except ValueError:
+            return False
+    return len(host) <= 253 and all(
+        re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+        for label in host.split(".")
+    )
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure--3whtt5==5bp+3#dfkww&8)()rd1bvc6&-j_5x_=kezj-$_%3)'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+def _web_settings(local):
+    mode = os.environ.get("DJANGO_ENV", local.get("DJANGO_ENV", "production"))
+    if mode not in {"development", "production"}:
+        raise ImproperlyConfigured("DJANGO_ENV must be development or production.")
 
-ALLOWED_HOSTS = []
+    raw_debug = os.environ.get("DJANGO_DEBUG", local.get("DJANGO_DEBUG", "false"))
+    flag = (raw_debug or "").strip().lower()
+    if flag not in {"true", "false", "1", "0"}:
+        raise ImproperlyConfigured("DJANGO_DEBUG must be true, false, 1 or 0.")
+    debug = flag in {"true", "1"}
+    if mode == "production" and debug:
+        raise ImproperlyConfigured("DJANGO_DEBUG must be disabled in production.")
+
+    raw_hosts = os.environ.get("DJANGO_ALLOWED_HOSTS", local.get("DJANGO_ALLOWED_HOSTS"))
+    if not raw_hosts and mode == "development":
+        return mode, debug, ["localhost", "127.0.0.1", "[::1]"]
+    hosts = [host.strip().lower() for host in (raw_hosts or "").split(",")]
+    if not all(_valid_host(host) for host in hosts):
+        raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS requires exact hosts without ports or schemes.")
+    return mode, debug, hosts
+
+
+_local = dotenv_values(BASE_DIR / ".env", interpolate=False)
+DJANGO_ENV, DEBUG, ALLOWED_HOSTS = _web_settings(_local)
+SECURE_SSL_REDIRECT = DJANGO_ENV == "production"
+SESSION_COOKIE_SECURE = DJANGO_ENV == "production"
+CSRF_COOKIE_SECURE = DJANGO_ENV == "production"
 
 CORS_ORIGIN_ALLOW_ALL = True
 CORS_ALLOWED_ORIGINS = [
@@ -91,16 +127,40 @@ WSGI_APPLICATION = 'DiseaseShield.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'diseaseshield',
-        'HOST': 'localhost',
-        'USER': 'root',
-        'PASSWORD': '',
-        'PORT': '3306'
+def _load_config(debug, local):
+    def required(name, *, allow_empty=False):
+        value = os.environ.get(name, local.get(name))
+        if allow_empty and value == "":
+            return value
+        if not value or not value.strip():
+            raise ImproperlyConfigured(f"Set a non-blank {name} in the environment or project .env.")
+        return value
+
+    secret_key = required("DJANGO_SECRET_KEY")
+    host = required("DB_HOST")
+    port = required("DB_PORT")
+    if not (port.isascii() and port.isdecimal() and len(port) <= 5 and 1 <= int(port) <= 65535):
+        raise ImproperlyConfigured("DB_PORT must be an integer from 1 to 65535.")
+
+    # Preserve the legacy local setup only when explicitly requested.
+    allow_empty = (
+        debug
+        and host in {"localhost", "127.0.0.1", "::1"}
+        and os.environ.get("DB_ALLOW_EMPTY_PASSWORD", local.get("DB_ALLOW_EMPTY_PASSWORD")) == "1"
+    )
+    return secret_key, {
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": required("DB_NAME"),
+        "HOST": host,
+        "USER": required("DB_USER"),
+        "PASSWORD": required("DB_PASSWORD", allow_empty=allow_empty),
+        "PORT": port,
     }
-}
+
+
+SECRET_KEY, _database = _load_config(DEBUG, _local)
+del _local
+DATABASES = {"default": _database}
 
 
 # Password validation

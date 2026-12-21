@@ -1,0 +1,8 @@
+# Local configuration at any depth. Only publish blank templates.
+.env
+.env.*
+!.env.example
+
+# Local Python virtual environments
+.venv/
+venv/
